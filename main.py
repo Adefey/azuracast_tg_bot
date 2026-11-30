@@ -394,16 +394,20 @@ async def prepare_station_content_telegraph_article(
                         split_index = playlist_directory_content["path_short"].find(split_string)
                         if split_index != -1:
                             artist = playlist_directory_content["path_short"][:split_index]
-                            content = (
-                                "Альбом:"
-                                f" {playlist_directory_content['path_short'][split_index+len(split_string):]}"
-                            )
+                            # content = (
+                            #     "Альбом:"
+                            #     f" {playlist_directory_content['path_short'][split_index+len(split_string):]}"
+                            # )
+                            content = playlist_directory_content["path_short"][
+                                split_index + len(split_string) :
+                            ]
                         else:
                             artist = playlist_directory_content["path_short"]
                             content = "Коллекция треков"
                     elif playlist_directory_content["type"] == "media":
                         artist = playlist_directory_content["media"]["artist"]
-                        content = f"Трек: {playlist_directory_content['media']['title']}"
+                        # content = f"Трек: {playlist_directory_content['media']['title']}"
+                        content = playlist_directory_content["media"]["title"]
 
                     if artist and content:
                         playlist_items_by_artist[artist].append(content)
