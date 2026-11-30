@@ -480,6 +480,9 @@ async def prepare_station_content_telegraph_article(
         }],
     })
 
+    json_content = json.dumps(telegraph_article_content, ensure_ascii=False, separators=(",", ":"))
+    content_size = len(json_content.encode("utf-8"))
+    logger.info(f"Trying to upload content with size: {content_size}")
     async with aiohttp.ClientSession() as session:
         try:
             async with session.post(
@@ -487,7 +490,7 @@ async def prepare_station_content_telegraph_article(
                 data={
                     "access_token": TELEGRAPH_API_KEY,
                     "title": telegraph_article_title,
-                    "content": json.dumps(telegraph_article_content, ensure_ascii=False),
+                    "content": json_content,
                 },
             ) as response:
                 if response.status != status.HTTP_200_OK:
@@ -511,6 +514,8 @@ async def prepare_station_content_telegraph_article(
                 f"Could not post https://api.telegra.ph/editPage/{ARTICLE_ID}, got exception",
                 exc_info=True,
             )
+            logger.warning(f"Total size of payload should not exceed 64KB. Content size now: {content_size}")
+            return
 
     logger.info(
         f"Prepared station content Telegraph article for station {station_object['station_id']} with"
