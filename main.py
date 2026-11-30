@@ -320,7 +320,7 @@ async def prepare_station_content_telegraph_article(
     station_object: dict,
 ) -> None:
     logger.info(f"Preparing station content Telegraph article for station {station_object['station_id']}")
-    content_per_playlist: dict[str, list[str]] = {}
+    content_per_playlist: dict[str, list[tuple[str, str]]] = {}
     description_per_playlist: dict[str, list[str]] = {}
     total_num_songs = 0
     total_total_length = 0
@@ -411,10 +411,10 @@ async def prepare_station_content_telegraph_article(
                         logger.warning(f"Failed to add content: {artist=}, {content=}")
 
                 for artist in sorted(playlist_items_by_artist.keys(), key=lambda x: x.lower()):
-                    content_per_playlist[playlist_name].append(
-                        f"{artist}:"
-                        f" {', '.join(sorted(playlist_items_by_artist[artist], key=lambda x: x.lower()))}"
-                    )
+                    content_per_playlist[playlist_name].append((
+                        artist,
+                        ", ".join(sorted(playlist_items_by_artist[artist], key=lambda x: x.lower())),
+                    ))
 
         except (RuntimeError, aiohttp.ClientError):
             logger.error(
@@ -446,7 +446,13 @@ async def prepare_station_content_telegraph_article(
         if content_labels:
             telegraph_article_content.append({
                 "tag": "ol",
-                "children": [{"tag": "li", "children": [content_label]} for content_label in content_labels],
+                "children": [
+                    {
+                        "tag": "li",
+                        "children": [{"tag": "b", "children": [author]}, f": {content}"],
+                    }
+                    for author, content in content_labels
+                ],
             })
     telegraph_article_content.append({"tag": "hr"})
     telegraph_article_content.append({
@@ -619,7 +625,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Adefe Radio bot",
     summary="Bot for AzuraCast instance that gathers information about multiple stations",
-    version="27-11-2026",
+    version="30-11-2026",
     lifespan=lifespan,
 )
 
