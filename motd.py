@@ -56,6 +56,11 @@ RANDOM_MOTD = [
 
 HOLIDAY_MOTD = [
     (
+        datetime(2026, 12, 2, 0, 0, tzinfo=local_tz),
+        datetime(2026, 12, 2, 23, 59, tzinfo=local_tz),
+        ["С Днем Рождения, ninekeem!"],
+    ),
+    (
         datetime(2026, 12, 4, 18, 0, tzinfo=local_tz),
         datetime(2026, 12, 12, 18, 0, tzinfo=local_tz),
         [
@@ -98,6 +103,11 @@ HOLIDAY_MOTD = [
         ],
     ),
     (
+        datetime(2027, 2, 21, 0, 0, tzinfo=local_tz),
+        datetime(2027, 2, 21, 23, 59, tzinfo=local_tz),
+        ["С Днем Рождения, Tesen Desk!"],
+    ),
+    (
         datetime(2027, 3, 21, 18, 0, tzinfo=local_tz),
         datetime(2027, 3, 23, 18, 0, tzinfo=local_tz),
         [
@@ -122,6 +132,11 @@ HOLIDAY_MOTD = [
             "📜 חג פסח שמח!",
             "📜 חג כשר ושמח!",
         ],
+    ),
+    (
+        datetime(2027, 8, 11, 0, 0, tzinfo=local_tz),
+        datetime(2027, 8, 11, 23, 59, tzinfo=local_tz),
+        ["С Днем Рождения, Adefe!"],
     ),
     (
         datetime(2027, 9, 10, 18, 0, tzinfo=local_tz),

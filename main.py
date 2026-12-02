@@ -634,7 +634,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Adefe Radio bot",
     summary="Bot for AzuraCast instance that gathers information about multiple stations",
-    version="30-11-2026",
+    version="02-12-2026",
     lifespan=lifespan,
 )
 
