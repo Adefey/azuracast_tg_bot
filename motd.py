@@ -21,6 +21,7 @@ RANDOM_MOTD = [
     "I am survivor!",
     "I will be a little flower in the garden of your heart",
     "I will be free until the end, I know who I am",
+    "I'm steady as a feather in the Storm of the Century",
     "Industrial Rise!",
     "Invincible creature, eternal domain",
     "MANKIND IS DEAD. BLOOD IS FUEL. HELL IS FULL.",
@@ -29,6 +30,7 @@ RANDOM_MOTD = [
     "Pandemonium has faded",
     "Radio, mein Radio",
     "Shape your wings into a fist in the face of the sky",
+    "So many things you keep locked deep inside",
     "Tekkno Tekknology",
     "Tel Aviv impressed",
     "The cloud is no longer harmful",
@@ -38,6 +40,7 @@ RANDOM_MOTD = [
     "This prison… To hold ME?",
     "Unleash the mood swings",
     "When the world is poison you're the antidote",
+    "You tend to bind yourself in chains so tight",
     "inference_mode = True",
     "Καταστρέφει τὸ καρφὶ καὶ τοῦ παίρνει τὴ ζωή",
     "χαλκοῦς καὶ ἄρρηκτος",
@@ -58,7 +61,14 @@ HOLIDAY_MOTD = [
     (
         datetime(2026, 12, 2, 0, 0, tzinfo=local_tz),
         datetime(2026, 12, 2, 23, 59, tzinfo=local_tz),
-        ["С Днем Рождения, ninekeem!"],
+        [
+            "С Днем Рождения, ninekeem! 🎉",
+            "С Днем Рождения, ninekeem! 🎊",
+            "С Днем Рождения, ninekeem! 🥳",
+            "С Днем Рождения, ninekeem! 🎈",
+            "С Днем Рождения, ninekeem! 🎁",
+            "С Днем Рождения, ninekeem! 🎂",
+        ],
     ),
     (
         datetime(2026, 12, 4, 18, 0, tzinfo=local_tz),
@@ -72,6 +82,17 @@ HOLIDAY_MOTD = [
             "🔯 חג חנוכה שמח!",
             "🔯 חג אורים שמח!",
             "🔯 חג שמח!",
+        ],
+    ),
+    (
+        datetime(2026, 12, 11, 0, 0, tzinfo=local_tz),
+        datetime(2026, 12, 11, 23, 59, tzinfo=local_tz),
+        [
+            "💕",
+            "💗",
+            "💓",
+            "💞",
+            "🥰",
         ],
     ),
     (
@@ -105,7 +126,14 @@ HOLIDAY_MOTD = [
     (
         datetime(2027, 2, 21, 0, 0, tzinfo=local_tz),
         datetime(2027, 2, 21, 23, 59, tzinfo=local_tz),
-        ["С Днем Рождения, Tesen Desk!"],
+        [
+            "С Днем Рождения, Tesen Desk! 🎉",
+            "С Днем Рождения, Tesen Desk! 🎊",
+            "С Днем Рождения, Tesen Desk! 🥳",
+            "С Днем Рождения, Tesen Desk! 🎈",
+            "С Днем Рождения, Tesen Desk! 🎁",
+            "С Днем Рождения, Tesen Desk! 🎂",
+        ],
     ),
     (
         datetime(2027, 3, 21, 18, 0, tzinfo=local_tz),
@@ -136,7 +164,14 @@ HOLIDAY_MOTD = [
     (
         datetime(2027, 8, 11, 0, 0, tzinfo=local_tz),
         datetime(2027, 8, 11, 23, 59, tzinfo=local_tz),
-        ["С Днем Рождения, Adefe!"],
+        [
+            "С Днем Рождения, Adefe! 🎉",
+            "С Днем Рождения, Adefe! 🎊",
+            "С Днем Рождения, Adefe! 🥳",
+            "С Днем Рождения, Adefe! 🎈",
+            "С Днем Рождения, Adefe! 🎁",
+            "С Днем Рождения, Adefe! 🎂",
+        ],
     ),
     (
         datetime(2027, 9, 10, 18, 0, tzinfo=local_tz),
@@ -170,6 +205,17 @@ HOLIDAY_MOTD = [
             "🌿 חג שמח!",
             "⛺ חג סוכות שמח!",
             "⛺ חג שמח!",
+        ],
+    ),
+    (
+        datetime(2027, 12, 11, 0, 0, tzinfo=local_tz),
+        datetime(2027, 12, 11, 23, 59, tzinfo=local_tz),
+        [
+            "💕",
+            "💗",
+            "💓",
+            "💞",
+            "🥰",
         ],
     ),
     (
