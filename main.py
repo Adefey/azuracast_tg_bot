@@ -128,10 +128,11 @@ async def startup():
 
     global bot
     bot = Bot(token=TELEGRAM_API_KEY)
+    logger.info("Started")
 
 
 async def shutdown():
-    logger.info("Server is stopping")
+    logger.info("Stopped")
 
 
 def format_duration(seconds: int | float) -> str:
