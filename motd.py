@@ -19,6 +19,7 @@ RANDOM_MOTD = [
     "God. Demon. Machine.",
     "Home of Adefe",
     "I am survivor!",
+    "I walk alone",
     "I will be a little flower in the garden of your heart",
     "I will be free until the end, I know who I am",
     "I'm steady as a feather in the Storm of the Century",
@@ -39,7 +40,10 @@ RANDOM_MOTD = [
     "The lies we trust",
     "They will not surrender and neither will you",
     "This prison… To hold ME?",
-    "Those who would give up essential Liberty, to purchase a little temporary Safety, deserve neither Liberty nor Safety",
+    (
+        "Those who would give up essential Liberty, to purchase a little temporary Safety, deserve neither"
+        " Liberty nor Safety"
+    ),
     "Unleash the mood swings",
     "When the world is poison you're the antidote",
     "You tend to bind yourself in chains so tight",
@@ -209,7 +213,7 @@ HOLIDAY_MOTD = [
             "⛺ חג שמח!",
         ],
     ),
-        (
+    (
         datetime(2027, 12, 2, 0, 0, tzinfo=local_tz),
         datetime(2027, 12, 2, 23, 59, tzinfo=local_tz),
         [
