@@ -7,10 +7,15 @@ import sys
 from collections import defaultdict
 from datetime import datetime, timedelta
 from random import choice
+from urllib.parse import urljoin
 
 import aiocron
 import aiohttp
+from async_lru import alru_cache
+from bs4 import BeautifulSoup
 from fastapi import FastAPI, Request, Response, status
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
 from telegram import Bot
 from telegram.constants import ParseMode
 from telegram.error import TelegramError
@@ -19,19 +24,22 @@ from motd import HOLIDAY_MOTD, RANDOM_MOTD, local_tz
 from utils import aiohttp_get
 
 AZURACAST_API_KEY = os.environ.get("AZURACAST_API_KEY")
-AZURACAST_API_URL = os.environ.get("AZURACAST_API_URL")
+AZURACAST_URL = os.environ.get("AZURACAST_URL")
 TELEGRAM_API_KEY = os.environ.get("TELEGRAM_API_KEY")
 TELEGRAM_CHANNEL_URL = os.environ.get("TELEGRAM_CHANNEL_URL")
-TELEGRAPH_API_KEY = os.environ.get("TELEGRAPH_API_KEY")
 CHAT_ID = os.environ.get("CHAT_ID")
 MAIN_STATION_ID = int(os.environ.get("MAIN_STATION_ID", 1))
-ARTICLE_ID = os.environ.get("ARTICLE_ID")
 AZURACAST_API_CALL_HEADERS = {
     "X-API-Key": AZURACAST_API_KEY,
     "accept": "application/json",
 }
+AZURACAST_BROWSER_HEADERS = {
+    "accept": "text/html",
+    "User-Agent": "Mozilla/5.0",
+}
 START_RETRIES = 10
 START_RETRY_WAIT_SEC = 5
+CACHE_TTL = 300
 SKIP_PLAYLIST_ENTRIES = {"default", "Disabled", "Jingle"}
 
 
@@ -47,6 +55,7 @@ logging.basicConfig(
 )
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
+templates = Jinja2Templates(directory="templates")
 logger = logging.getLogger(__name__)
 bot: Bot | None = None
 # List that is filled only on init with dicts of keys:
@@ -82,7 +91,7 @@ async def gather_stations():
             logger.info(f"Trying to find stations (attempt {attempt}/{START_RETRIES})")
 
             try:
-                async with session.get(f"{AZURACAST_API_URL}/stations") as response:
+                async with session.get(f"{AZURACAST_URL}/api/stations") as response:
                     if response.status == status.HTTP_200_OK:
                         response_json = await response.json()
                         new_stations = []
@@ -114,9 +123,9 @@ async def gather_stations():
 
 async def startup():
     logger.info(
-        f"Starting bot for {AZURACAST_API_URL} in chat {CHAT_ID} with AzuraCast"
+        f"Starting bot for {AZURACAST_URL} in chat {CHAT_ID} with AzuraCast"
         f" key {AZURACAST_API_KEY[:5]}... and Telegram key"
-        f" {TELEGRAM_API_KEY[:5]}... and Telegraph key {TELEGRAPH_API_KEY[:5]}... for {TELEGRAM_CHANNEL_URL}"
+        f" {TELEGRAM_API_KEY[:5]}... for {TELEGRAM_CHANNEL_URL}"
     )
     await gather_stations()
     if len(stations) == 0:
@@ -147,6 +156,9 @@ def format_duration(seconds: int | float) -> str:
     return f"{minutes}:{seconds:02d}"
 
 
+templates.env.filters["duration"] = format_duration
+
+
 async def prepare_message_per_station(
     station_object: dict, return_empty_on_zero_listeners: bool = True
 ) -> tuple[int, str]:
@@ -164,7 +176,7 @@ async def prepare_message_per_station(
     async with aiohttp.ClientSession(headers=AZURACAST_API_CALL_HEADERS) as session:
         try:
             async with session.get(
-                f"{AZURACAST_API_URL}/nowplaying/{station_object['station_id']}",
+                f"{AZURACAST_URL}/api/nowplaying/{station_object['station_id']}",
             ) as response:
                 if response.status != status.HTTP_200_OK:
                     msg = (
@@ -219,7 +231,7 @@ async def prepare_message_per_station(
         except (RuntimeError, aiohttp.ClientError, KeyError, TypeError):
             logger.error(
                 "Could not check"
-                f" {AZURACAST_API_URL}/nowplaying/{station_object['station_id']},"
+                f" {AZURACAST_URL}/api/nowplaying/{station_object['station_id']},"
                 " got exception",
                 exc_info=True,
             )
@@ -235,7 +247,7 @@ async def prepare_stations_list(main_station_object: dict) -> str:
             f" {html.escape(main_station_object.get('description') or '')}"
         ),
         "",
-        f'📄 <a href="https://telegra.ph/{ARTICLE_ID}"><b>Список контента на станции</b></a>',
+        f'📄 <a href="https://radio-bot.adefe.xyz/station_content"><b>Список контента на станции</b></a>',
         "",
         ("📻 <a" f' href="{main_station_object["public_player_url"]}"><b>Главный' " эфир</b></a>"),
         ("📅 <a" f' href="{main_station_object["schedule_url"]}"><b>Расписание</b></a>'),
@@ -266,7 +278,7 @@ async def prepare_schedule(station_object: dict) -> str:
     async with aiohttp.ClientSession(headers=AZURACAST_API_CALL_HEADERS) as session:
         try:
             async with session.get(
-                f"{AZURACAST_API_URL}/station/{station_object['station_id']}/schedule",
+                f"{AZURACAST_URL}/api/station/{station_object['station_id']}/schedule",
                 params={"start": now_iso, "end": end_iso, "timeZone": tz_iso},
             ) as response:
                 if response.status != status.HTTP_200_OK:
@@ -309,7 +321,7 @@ async def prepare_schedule(station_object: dict) -> str:
 
         except (RuntimeError, aiohttp.ClientError):
             logger.error(
-                f"Could not check {AZURACAST_API_URL}/schedule/{station_object['station_id']}, got exception",
+                f"Could not check {AZURACAST_URL}/api/schedule/{station_object['station_id']}, got exception",
                 exc_info=True,
             )
 
@@ -317,18 +329,27 @@ async def prepare_schedule(station_object: dict) -> str:
     return schedule_message
 
 
-async def prepare_station_content_telegraph_article(
+async def get_station_contents(
     station_object: dict,
-) -> None:
-    logger.info(f"Preparing station content Telegraph article for station {station_object['station_id']}")
-    content_per_playlist: dict[str, list[tuple[str, str]]] = {}
-    description_per_playlist: dict[str, list[str]] = {}
-    total_num_songs = 0
-    total_total_length = 0
+) -> dict[str, dict[str, str | float | dict[str, list[str]]]]:
+    """
+    Returns data like
+    {
+        "playlist_name": {
+            "num_songs": 1.0,
+            "total_length": 2.0,
+            "description": "",
+            "content": {"author": ["song"]},
+        }
+    }
+    """
+    logger.info(f"Getting content lists for station {station_object['station_id']}")
+    content_per_playlist: dict[str, dict[str, list]] = {}
+
     async with aiohttp.ClientSession(headers=AZURACAST_API_CALL_HEADERS) as session:
         try:
             async with session.get(
-                f"{AZURACAST_API_URL}/station/{station_object['station_id']}/playlists",
+                f"{AZURACAST_URL}/api/station/{station_object['station_id']}/playlists",
             ) as response:
                 if response.status != status.HTTP_200_OK:
                     msg = (
@@ -347,28 +368,25 @@ async def prepare_station_content_telegraph_article(
                         continue
                     if not playlist["is_enabled"]:
                         continue
-                    content_per_playlist[playlist["name"]] = []
+                    content_per_playlist[playlist["name"]] = {}
 
                     num_songs = int(playlist["num_songs"])
                     total_length = float(playlist["total_length"])
 
-                    total_num_songs += num_songs
-                    total_total_length += total_length
-
-                    stats = (
-                        f"Всего треков: {num_songs}. Суммарная длительность: {format_duration(total_length)}"
-                    )
                     description = playlist["description"] if playlist["description"] is not None else ""
 
-                    description_per_playlist[playlist["name"]] = [stats, description]
+                    content_per_playlist[playlist["name"]]["num_songs"] = num_songs
+                    content_per_playlist[playlist["name"]]["total_length"] = total_length
+                    content_per_playlist[playlist["name"]]["description"] = description
+                    content_per_playlist[playlist["name"]]["content"] = {}
 
         except (RuntimeError, aiohttp.ClientError):
             logger.error(
-                f"Could not check {AZURACAST_API_URL}/station/{station_object['station_id']}/playlists, got"
+                f"Could not check {AZURACAST_URL}/api/station/{station_object['station_id']}/playlists, got"
                 " exception",
                 exc_info=True,
             )
-            return
+            return {}
 
     async with aiohttp.ClientSession(headers=AZURACAST_API_CALL_HEADERS) as session:
         try:
@@ -376,156 +394,112 @@ async def prepare_station_content_telegraph_article(
             responses = await asyncio.gather(*(
                 aiohttp_get(
                     session,
-                    f"{AZURACAST_API_URL}/station/{station_object['station_id']}/files/list",
+                    f"{AZURACAST_URL}/api/station/{station_object['station_id']}/files/list",
                     params={"currentDirectory": playlist_name},
                 )
                 for playlist_name in content_per_playlist.keys()
             ))
-
-            for playlist_name, playlist_directory_contents in zip(content_per_playlist.keys(), responses):
-                playlist_items_by_artist = defaultdict(list)
-
-                for playlist_directory_content in playlist_directory_contents:
-
-                    artist = ""
-                    content = ""
-
-                    if playlist_directory_content["type"] == "directory":
-                        split_string = " - "
-                        split_index = playlist_directory_content["path_short"].find(split_string)
-                        if split_index != -1:
-                            artist = playlist_directory_content["path_short"][:split_index]
-                            # content = (
-                            #     "Альбом:"
-                            #     f" {playlist_directory_content['path_short'][split_index+len(split_string):]}"
-                            # )
-                            content = playlist_directory_content["path_short"][
-                                split_index + len(split_string) :
-                            ]
-                        else:
-                            artist = playlist_directory_content["path_short"]
-                            content = "Коллекция треков"
-                    elif playlist_directory_content["type"] == "media":
-                        artist = playlist_directory_content["media"]["artist"]
-                        # content = f"Трек: {playlist_directory_content['media']['title']}"
-                        content = playlist_directory_content["media"]["title"]
-
-                    if artist and content:
-                        playlist_items_by_artist[artist].append(content)
-                    else:
-                        logger.warning(f"Failed to add content: {artist=}, {content=}")
-
-                for artist in sorted(playlist_items_by_artist.keys(), key=lambda x: x.lower()):
-                    content_per_playlist[playlist_name].append((
-                        artist,
-                        ", ".join(sorted(playlist_items_by_artist[artist], key=lambda x: x.lower())),
-                    ))
-
         except (RuntimeError, aiohttp.ClientError):
             logger.error(
                 "Could not check"
-                f" {AZURACAST_API_URL}/station/{station_object['station_id']}/files/list,"
+                f" {AZURACAST_URL}/api/station/{station_object['station_id']}/files/list,"
                 " got exception",
                 exc_info=True,
             )
-            return
+            return {}
 
-    telegraph_article_title = f"{station_object['name']} - контент станции"
+        for playlist_name, playlist_directory_contents in zip(content_per_playlist.keys(), responses):
+            playlist_items_by_artist = defaultdict(list)
 
-    total_stats = (
-        f"Всего треков на станции: {total_num_songs}. Суммарная длительность:"
-        f" {format_duration(total_total_length)}"
+            for playlist_directory_content in playlist_directory_contents:
+
+                artist = ""
+                content = ""
+
+                if playlist_directory_content["type"] == "directory":
+                    split_string = " - "
+                    split_index = playlist_directory_content["path_short"].find(split_string)
+                    if split_index != -1:
+                        artist = playlist_directory_content["path_short"][:split_index]
+                        content = playlist_directory_content["path_short"][split_index + len(split_string) :]
+                    else:
+                        artist = playlist_directory_content["path_short"]
+                        content = "Track collection"
+                elif playlist_directory_content["type"] == "media":
+                    artist = playlist_directory_content["media"]["artist"]
+                    content = playlist_directory_content["media"]["title"]
+
+                if artist and content:
+                    playlist_items_by_artist[artist].append(content)
+                else:
+                    logger.warning(f"Failed to add content: {artist=}, {content=}")
+
+            for artist in sorted(playlist_items_by_artist.keys(), key=lambda x: x.lower()):
+                content_per_playlist[playlist_name]["content"][artist] = sorted(
+                    playlist_items_by_artist[artist], key=lambda x: x.lower()
+                )
+
+    logger.info(
+        f"Collected content lists for station {station_object['station_id']}: {len(content_per_playlist)}"
+        " playlists"
     )
+    return content_per_playlist
 
-    telegraph_article_content: list[dict] = []
-    telegraph_article_content.append({"tag": "p", "children": [total_stats]})
-    if station_object["description"]:
-        telegraph_article_content.append({"tag": "blockquote", "children": [station_object["description"]]})
-    for playlist, content_labels in content_per_playlist.items():
-        telegraph_article_content.append({"tag": "h3", "children": [playlist]})
-        telegraph_article_content.append({"tag": "p", "children": [description_per_playlist[playlist][0]]})
-        if description_per_playlist[playlist][1]:
-            telegraph_article_content.append(
-                {"tag": "blockquote", "children": [description_per_playlist[playlist][1]]}
-            )
-        if content_labels:
-            telegraph_article_content.append({
-                "tag": "ol",
-                "children": [
-                    {
-                        "tag": "li",
-                        "children": [{"tag": "b", "children": [author]}, f": {content}"],
-                    }
-                    for author, content in content_labels
-                ],
-            })
-    telegraph_article_content.append({"tag": "hr"})
-    telegraph_article_content.append({
-        "tag": "p",
-        "children": [{
-            "tag": "a",
-            "attrs": {"href": station_object["public_player_url"]},
-            "children": ["Открыть плеер"],
-        }],
-    })
-    telegraph_article_content.append({
-        "tag": "p",
-        "children": [{
-            "tag": "a",
-            "attrs": {"href": station_object["schedule_url"]},
-            "children": ["Открыть расписание"],
-        }],
-    })
-    telegraph_article_content.append({
-        "tag": "p",
-        "children": [{
-            "tag": "a",
-            "attrs": {"href": TELEGRAM_CHANNEL_URL},
-            "children": ["Телеграм канал"],
-        }],
-    })
 
-    json_content = json.dumps(telegraph_article_content, ensure_ascii=False, separators=(",", ":"))
-    content_size = len(json_content.encode("utf-8"))
-    logger.info(f"Trying to upload content with size: {content_size}")
-    async with aiohttp.ClientSession() as session:
+@alru_cache(
+    ttl=CACHE_TTL, key=lambda *args, **kwargs: json.dumps((args, kwargs), sort_keys=True, default=str)
+)
+async def prepare_station_content_page(
+    station_object: dict,
+) -> str:
+    logger.info(f"Collecting styles links of {AZURACAST_URL}")
+    styles_html_block = ""
+    async with aiohttp.ClientSession(headers=AZURACAST_BROWSER_HEADERS) as session:
         try:
-            async with session.post(
-                f"https://api.telegra.ph/editPage/{ARTICLE_ID}",
-                data={
-                    "access_token": TELEGRAPH_API_KEY,
-                    "title": telegraph_article_title,
-                    "content": json_content,
-                },
+            async with session.get(
+                station_object["public_player_url"],
             ) as response:
                 if response.status != status.HTTP_200_OK:
-                    msg = (
-                        f"Got status {response.status}, cannot update the"
-                        f" article for {station_object['station_id']}"
-                    )
+                    msg = f"Got status {response.status}, cannot get page styles links"
                     logger.error(msg)
                     raise RuntimeError(msg)
-                response_json = await response.json()
-                if not response_json.get("ok"):
-                    msg = (
-                        f"Got response {response_json}, cannot update the"
-                        f" article for {station_object['station_id']}"
-                    )
-                    logger.error(msg)
-                    raise RuntimeError(msg)
+
+                soup = BeautifulSoup(await response.text(), "html.parser")
+
+                head_tags = []
+
+                for link in soup.find_all("link", rel="stylesheet"):
+                    href = link.get("href")
+                    if href:
+                        full_url = urljoin(AZURACAST_URL, href)
+                        head_tags.append(f'<link rel="stylesheet" href="{full_url}">')
+
+                for style in soup.find_all("style"):
+                    head_tags.append(str(style))
+
+                styles_html_block = "\n".join(head_tags)
 
         except (RuntimeError, aiohttp.ClientError):
             logger.error(
-                f"Could not post https://api.telegra.ph/editPage/{ARTICLE_ID}, got exception",
+                f"Could not check {AZURACAST_URL}, got exception",
                 exc_info=True,
             )
-            logger.warning(f"Total size of payload should not exceed 64KB. Content size now: {content_size}")
-            return
+            return ""
 
     logger.info(
-        f"Prepared station content Telegraph article for station {station_object['station_id']} with"
-        f" {len(telegraph_article_content)} content elements"
+        f"Styles links collected. Preparing station content page for station {station_object['station_id']}"
     )
+    station_content = await get_station_contents(station_object)
+    html_page = templates.get_template("station_content.html").render(
+        styles_html_block=styles_html_block,
+        station=station_object,
+        station_content=station_content,
+        telegram_channel_url=TELEGRAM_CHANNEL_URL,
+    )
+    logger.info(
+        f"Prepared station content page for station {station_object['station_id']}: {len(html_page)} chars"
+    )
+    return html_page
 
 
 def prepare_motd_message() -> str:
@@ -571,11 +545,13 @@ async def process_nightly_sweep(webhook_data: dict | None = None) -> str:
     for station in stations:
         if station["station_id"] == MAIN_STATION_ID:
             main_station_object = station
+            break
+    if not main_station_object:
+        raise RuntimeError(f"Could not find main station by id {MAIN_STATION_ID}")
     # gather preserves order
-    all_stations_message, main_station_schedule, _ = await asyncio.gather(
+    all_stations_message, main_station_schedule = await asyncio.gather(
         prepare_stations_list(main_station_object),
         prepare_schedule(main_station_object),
-        prepare_station_content_telegraph_article(main_station_object),
     )
     logger.info("Sending and pinning all stations message")
     logger.debug(f"{all_stations_message}")
@@ -635,7 +611,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Adefe Radio bot",
     summary="Bot for AzuraCast instance that gathers information about multiple stations",
-    version="07-12-2026",
+    version="10-12-2026",
     lifespan=lifespan,
 )
 
@@ -675,6 +651,19 @@ async def nightly(request: Request) -> Response:
         )
     await process_nightly_sweep(data)
     return Response(status_code=status.HTTP_200_OK)
+
+
+@app.get("/station_content", description="Gather main station content", response_class=HTMLResponse)
+async def station_content(request: Request) -> HTMLResponse:
+    main_station_object = None
+    for station in stations:
+        if station["station_id"] == MAIN_STATION_ID:
+            main_station_object = station
+            break
+    if not main_station_object:
+        raise RuntimeError(f"Could not find main station by id {MAIN_STATION_ID}")
+    html_data = await prepare_station_content_page(main_station_object)
+    return html_data
 
 
 @app.get("/health", description="Health check")

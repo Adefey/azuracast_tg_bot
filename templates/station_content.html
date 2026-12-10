@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ station.name }}</title>
+
+    {{ styles_html_block | safe }}
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      body.page-minimal {
+        height: auto;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .catalog-container {
+        width: 100%;
+        max-width: 960px;
+        margin: 0 auto;
+      }
+
+      .playlist-box {
+        background: rgba(var(--bs-body-bg-rgb, 20, 22, 28), 0.35);
+        border: 1px solid rgba(var(--bs-body-color-rgb, 255, 255, 255), 0.12);
+        border-radius: var(--bs-border-radius, 0.5rem);
+        overflow: hidden;
+      }
+
+      .playlist-summary {
+        list-style: none;
+        cursor: pointer;
+        padding: 0.85rem 1rem;
+        user-select: none;
+        transition: background-color 0.15s ease;
+      }
+
+      .playlist-summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .playlist-summary:hover {
+        background: rgba(var(--bs-body-color-rgb, 255, 255, 255), 0.06);
+      }
+
+      .playlist-arrow {
+        display: inline-block;
+        transition: transform 0.15s ease;
+        margin-right: 0.4rem;
+      }
+
+      details[open] .playlist-arrow {
+        transform: rotate(90deg);
+      }
+
+      .playlist-body {
+        padding: 0 1rem 1rem;
+        border-top: 1px solid
+          rgba(var(--bs-body-color-rgb, 255, 255, 255), 0.08);
+      }
+
+      .playlist-items li {
+        padding: 0.25rem 0;
+      }
+    </style>
+  </head>
+  <body class="page-minimal">
+    <main class="catalog-container px-3 py-4 flex-grow-1">
+      <div class="card shadow-lg">
+        <div
+          class="card-header bg-primary text-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3"
+        >
+          <div>
+            <h1 class="h4 mb-0">{{ station.name }}</h1>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <a
+              href="{{ station.public_player_url }}"
+              class="btn btn-sm btn-outline-light"
+            >
+              Плеер
+            </a>
+            <a
+              href="{{ station.schedule_url }}"
+              class="btn btn-sm btn-outline-light"
+            >
+              Расписание
+            </a>
+            {% if telegram_channel_url %}
+            <a
+              href="{{ telegram_channel_url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-sm btn-outline-light"
+            >
+              Telegram
+            </a>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card-body">
+          {% set total_songs = station_content.values() |
+          sum(attribute='num_songs') %} {% set total_seconds =
+          station_content.values() | sum(attribute='total_length') %} {% if
+          station.description %}
+          <p class="text-body-secondary mb-2">{{ station.description }}</p>
+          {% endif %}
+
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <span class="badge text-bg-secondary"
+              >Плейлистов: {{ station_content | length }}</span
+            >
+            <span class="badge text-bg-secondary"
+              >Всего треков: {{ total_songs }}</span
+            >
+            <span class="badge text-bg-secondary"
+              >Суммарная длительность: {{ total_seconds | duration }}</span
+            >
+          </div>
+
+          <div class="row g-2 align-items-center mb-3">
+            <div class="col">
+              <input
+                id="catalog-search"
+                type="search"
+                class="form-control"
+                placeholder="Поиск по артисту, альбому или треку..."
+                autocomplete="off"
+              />
+            </div>
+            <div class="col-auto">
+              <button
+                id="toggle-all-btn"
+                type="button"
+                class="btn btn-outline-secondary"
+              >
+                Развернуть все
+              </button>
+            </div>
+          </div>
+
+          <div id="no-results" class="alert alert-secondary d-none mb-0">
+            По вашему запросу ничего не найдено.
+          </div>
+
+          {% for playlist_name, data in station_content.items() %}
+          <details class="playlist-box mb-3" data-playlist>
+            <summary
+              class="playlist-summary d-flex flex-wrap justify-content-between align-items-center gap-2"
+            >
+              <div class="fw-semibold fs-5">
+                <span class="playlist-arrow">▸</span>{{ playlist_name }}
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <span class="badge text-bg-primary"
+                  >{{ data.num_songs }} треков</span
+                >
+                <span class="badge text-bg-dark border border-secondary-subtle"
+                  >{{ data.total_length | duration }}</span
+                >
+              </div>
+            </summary>
+
+            <div class="playlist-body pt-3">
+              {% if data.description %}
+              <blockquote
+                class="blockquote fs-6 fst-italic text-body-secondary border-start border-primary border-3 ps-3 mb-3"
+              >
+                {{ data.description }}
+              </blockquote>
+              {% endif %} {% if data.content %}
+              <ol class="playlist-items mb-0 ps-4">
+                {% for author, items in data.content.items() %}
+                <li><strong>{{ author }}</strong>: {{ items | join(', ') }}</li>
+                {% endfor %}
+              </ol>
+              {% else %}
+              <p class="text-body-secondary mb-0">
+                В этом плейлисте пока пусто.
+              </p>
+              {% endif %}
+            </div>
+          </details>
+          {% endfor %}
+        </div>
+      </div>
+    </main>
+
+    <footer id="footer" class="footer-alt py-3 text-center">
+      <a href="{{ station.public_player_url }}"
+        >Вернуться к плееру {{ station.name }}</a
+      >
+    </footer>
+
+    <script>
+      (function () {
+        const searchInput = document.getElementById("catalog-search");
+        const toggleBtn = document.getElementById("toggle-all-btn");
+        const noResults = document.getElementById("no-results");
+        const sections = Array.from(
+          document.querySelectorAll("details[data-playlist]"),
+        );
+
+        let allExpanded = false;
+        toggleBtn.addEventListener("click", () => {
+          allExpanded = !allExpanded;
+          sections.forEach((sec) => {
+            sec.open = allExpanded;
+          });
+          toggleBtn.textContent = allExpanded
+            ? "Свернуть все"
+            : "Развернуть все";
+        });
+
+        searchInput.addEventListener("input", () => {
+          const query = searchInput.value.trim().toLowerCase();
+          let visibleSections = 0;
+
+          sections.forEach((sec) => {
+            const items = Array.from(
+              sec.querySelectorAll(".playlist-items li"),
+            );
+            const title = (
+              sec.querySelector("summary")?.textContent || ""
+            ).toLowerCase();
+
+            if (!query) {
+              sec.classList.remove("d-none");
+              sec.open = allExpanded;
+              items.forEach((li) => li.classList.remove("d-none"));
+              visibleSections++;
+              return;
+            }
+
+            let matchedItems = 0;
+            items.forEach((li) => {
+              const match = li.textContent.toLowerCase().includes(query);
+              li.classList.toggle("d-none", !match);
+              if (match) matchedItems++;
+            });
+
+            const showSection = matchedItems > 0 || title.includes(query);
+            sec.classList.toggle("d-none", !showSection);
+            if (showSection) {
+              sec.open = true;
+              if (title.includes(query) && matchedItems === 0) {
+                items.forEach((li) => li.classList.remove("d-none"));
+              }
+              visibleSections++;
+            }
+          });
+
+          noResults.classList.toggle("d-none", visibleSections > 0);
+        });
+      })();
+    </script>
+  </body>
+</html>
