@@ -66,23 +66,7 @@ stations: list[dict] = []
 #   schedule_url: str
 #   listen_url: str
 #   description: str
-emojis = [
-    "☠️",
-    "⛓️",
-    "🌃",
-    "🌈",
-    "🌙",
-    "🌟",
-    "🍕",
-    "🎉",
-    "🎸",
-    "👾",
-    "🔥",
-    "🔩",
-    "😊",
-    "🚀",
-    "🤖",
-]
+emojis = ["☠️", "⛓️", "🌃", "🌈", "🌙", "🌟", "🍕", "🎉", "🎸", "👾", "📡", "🔥", "🔩", "😊", "🚀", "🤖"]
 
 
 async def gather_stations():
@@ -213,17 +197,20 @@ async def prepare_message_per_station(
                     return (station_object["station_id"], html_message)
 
                 lines = [
-                    (f"📻 <b>Станция: {station_name}</b> <a" f' href="{now_playing_song_art}">\u200b</a>'),
+                    (f"📻 <b>Station: {station_name}</b> <a" f' href="{now_playing_song_art}">\u200b</a>'),
                     f"⚡ <b>{now_playing_song_artist}</b> - {now_playing_song_title}",
-                    f"⏱️ Длительность: {now_playing_duration}",
-                    (f"📂 Плейлист: {now_playing_playlist}" if now_playing_playlist else ""),
-                    f"🫂 Слушателей: {listeners_total}",
+                    f"⏱️ Duration: {now_playing_duration}",
+                    (f"📂 Playlist: {now_playing_playlist}" if now_playing_playlist else ""),
+                    f"🫂 Listeners: {listeners_total}",
                     (
-                        f"🔜 <b>Далее:</b> {playing_next_song_artist} -"
+                        f"🔜 <b>Next:</b> {playing_next_song_artist} -"
                         f" {playing_next_song_title} ({playing_next_duration})"
                     ),
-                    f'<a href="{listen_url}">📼</a> <a href="{station_public_player_url}">Открыть плеер</a>',
-                    f'📅 <a href="{station_schedule}">Расписание</a>',
+                    (
+                        f'<a href="{listen_url}">📼</a> <a href="{station_public_player_url}">Open web'
+                        " player</a>"
+                    ),
+                    f'📅 <a href="{station_schedule}">Schedule</a>',
                 ]
 
                 html_message = "\n".join(lines)
@@ -247,12 +234,12 @@ async def prepare_stations_list(main_station_object: dict) -> str:
             f" {html.escape(main_station_object.get('description') or '')}"
         ),
         "",
-        f'📄 <a href="https://radio-bot.adefe.xyz/station_content"><b>Список контента на станции</b></a>',
+        f'📄 <a href="https://radio-bot.adefe.xyz/station_content"><b>List of content on station</b></a>',
         "",
-        ("📻 <a" f' href="{main_station_object["public_player_url"]}"><b>Главный' " эфир</b></a>"),
-        ("📅 <a" f' href="{main_station_object["schedule_url"]}"><b>Расписание</b></a>'),
+        ("📻 <a" f' href="{main_station_object["public_player_url"]}"><b>Main' " translation</b></a>"),
+        ("📅 <a" f' href="{main_station_object["schedule_url"]}"><b>Schedule</b></a>'),
         "",
-        "🎧 <b>Специальные станции</b>",
+        "🎧 <b>Specialized stations</b>",
     ]
 
     for station in [station for station in stations if station["station_id"] != MAIN_STATION_ID]:
@@ -293,11 +280,7 @@ async def prepare_schedule(station_object: dict) -> str:
 
                 response_json.sort(key=lambda item: item["start"])
                 lines = [
-                    (
-                        "📅 Расписание"
-                        f" <b>{html.escape(station_object['name'])}</b> на"
-                        f" {now.strftime('%d %B %Y')}"
-                    ),
+                    f"📅 Schedule <b>{html.escape(station_object['name'])}</b> на {now.strftime('%d %B %Y')}",
                     "",
                 ]
 
@@ -314,7 +297,7 @@ async def prepare_schedule(station_object: dict) -> str:
 
                 lines += [
                     "",
-                    f"🗓️ <a href=\"{station_object['schedule_url']}\">Расписание на неделю</a>",
+                    f"🗓️ <a href=\"{station_object['schedule_url']}\">Week schedule</a>",
                 ]
 
                 schedule_message = "\n".join(lines)

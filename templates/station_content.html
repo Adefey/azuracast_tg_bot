@@ -116,13 +116,13 @@
 
           <div class="d-flex flex-wrap gap-2 mb-3">
             <span class="badge text-bg-secondary"
-              >Плейлистов: {{ station_content | length }}</span
+              >Playlists: {{ station_content | length }}</span
             >
             <span class="badge text-bg-secondary"
-              >Всего треков: {{ total_songs }}</span
+              >Total tracks: {{ total_songs }}</span
             >
             <span class="badge text-bg-secondary"
-              >Суммарная длительность: {{ total_seconds | duration }}</span
+              >Total duration: {{ total_seconds | duration }}</span
             >
           </div>
 
@@ -132,7 +132,7 @@
                 id="catalog-search"
                 type="search"
                 class="form-control"
-                placeholder="Поиск по артисту, альбому или треку..."
+                placeholder="Search by artist, album, track..."
                 autocomplete="off"
               />
             </div>
@@ -142,13 +142,13 @@
                 type="button"
                 class="btn btn-outline-secondary"
               >
-                Развернуть все
+                Expand all
               </button>
             </div>
           </div>
 
           <div id="no-results" class="alert alert-secondary d-none mb-0">
-            По вашему запросу ничего не найдено.
+            Nothing found
           </div>
 
           {% for playlist_name, data in station_content.items() %}
@@ -184,7 +184,7 @@
               </ol>
               {% else %}
               <p class="text-body-secondary mb-0">
-                В этом плейлисте пока пусто.
+                This playlist is empty
               </p>
               {% endif %}
             </div>
@@ -196,7 +196,7 @@
 
     <footer id="footer" class="footer-alt py-3 text-center">
       <a href="{{ station.public_player_url }}"
-        >Вернуться к плееру {{ station.name }}</a
+        >Back to web player {{ station.name }}</a
       >
     </footer>
 
@@ -216,8 +216,8 @@
             sec.open = allExpanded;
           });
           toggleBtn.textContent = allExpanded
-            ? "Свернуть все"
-            : "Развернуть все";
+            ? "Wrap all"
+            : "Expand all";
         });
 
         searchInput.addEventListener("input", () => {
