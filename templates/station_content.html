@@ -85,13 +85,13 @@
               href="{{ station.public_player_url }}"
               class="btn btn-sm btn-outline-light"
             >
-              Плеер
+              Web player
             </a>
             <a
               href="{{ station.schedule_url }}"
               class="btn btn-sm btn-outline-light"
             >
-              Расписание
+              Schedule
             </a>
             {% if telegram_channel_url %}
             <a
@@ -183,9 +183,7 @@
                 {% endfor %}
               </ol>
               {% else %}
-              <p class="text-body-secondary mb-0">
-                This playlist is empty
-              </p>
+              <p class="text-body-secondary mb-0">This playlist is empty</p>
               {% endif %}
             </div>
           </details>
@@ -215,9 +213,7 @@
           sections.forEach((sec) => {
             sec.open = allExpanded;
           });
-          toggleBtn.textContent = allExpanded
-            ? "Wrap all"
-            : "Expand all";
+          toggleBtn.textContent = allExpanded ? "Wrap all" : "Expand all";
         });
 
         searchInput.addEventListener("input", () => {
