@@ -29,6 +29,8 @@ TELEGRAM_API_KEY = os.environ.get("TELEGRAM_API_KEY")
 TELEGRAM_CHANNEL_URL = os.environ.get("TELEGRAM_CHANNEL_URL")
 CHAT_ID = os.environ.get("CHAT_ID")
 MAIN_STATION_ID = int(os.environ.get("MAIN_STATION_ID", 1))
+STATION_CONTENT_URL = os.environ.get("STATION_CONTENT_URL")
+
 AZURACAST_API_CALL_HEADERS = {
     "X-API-Key": AZURACAST_API_KEY,
     "accept": "application/json",
@@ -41,7 +43,6 @@ START_RETRIES = 10
 START_RETRY_WAIT_SEC = 5
 CACHE_TTL = 300
 SKIP_PLAYLIST_ENTRIES = {"default", "Disabled", "Jingle"}
-
 
 os.makedirs("logs", exist_ok=True)
 logging.basicConfig(
@@ -234,9 +235,9 @@ async def prepare_stations_list(main_station_object: dict) -> str:
             f" {html.escape(main_station_object.get('description') or '')}"
         ),
         "",
-        f'📄 <a href="https://radio-bot.adefe.xyz/station_content"><b>List of content on station</b></a>',
+        f'📄 <a href="{STATION_CONTENT_URL}"><b>List of content on station</b></a>',
         "",
-        ("📻 <a" f' href="{main_station_object["public_player_url"]}"><b>Main' " translation</b></a>"),
+        ("📻 <a" f' href="{main_station_object["public_player_url"]}"><b>Main' " stream</b></a>"),
         ("📅 <a" f' href="{main_station_object["schedule_url"]}"><b>Schedule</b></a>'),
         "",
         "🎧 <b>Specialized stations</b>",
@@ -280,12 +281,12 @@ async def prepare_schedule(station_object: dict) -> str:
 
                 response_json.sort(key=lambda item: item["start"])
                 lines = [
-                    f"📅 Schedule <b>{html.escape(station_object['name'])}</b> на {now.strftime('%d %B %Y')}",
+                    f"📅 Schedule <b>{html.escape(station_object['name'])}</b> for {now.strftime('%d %B %Y')}",
                     "",
                 ]
 
                 if not response_json:
-                    lines.append("🤷 Нет расписания")
+                    lines.append("🤷 No schedule")
                 else:
                     for i, item in enumerate(response_json, start=1):
                         title = html.escape(item.get("title") or "")
@@ -297,7 +298,7 @@ async def prepare_schedule(station_object: dict) -> str:
 
                 lines += [
                     "",
-                    f"🗓️ <a href=\"{station_object['schedule_url']}\">Week schedule</a>",
+                    f"🗓️ <a href=\"{station_object['schedule_url']}\">Weekly schedule</a>",
                 ]
 
                 schedule_message = "\n".join(lines)
@@ -520,8 +521,6 @@ async def prepare_webhook_message(webhook_data: dict | None = None) -> str:
 
 
 async def process_nightly_sweep(webhook_data: dict | None = None) -> str:
-    logger.info("Cleaning pinned messages")
-    await bot.unpin_all_chat_messages(chat_id=CHAT_ID)
     logger.info("Getting all stations and schedule of main station")
     await gather_stations()  # Force update all stations
     main_station_object = None
@@ -531,6 +530,8 @@ async def process_nightly_sweep(webhook_data: dict | None = None) -> str:
             break
     if not main_station_object:
         raise RuntimeError(f"Could not find main station by id {MAIN_STATION_ID}")
+    logger.info("Cleaning pinned messages")
+    await bot.unpin_all_chat_messages(chat_id=CHAT_ID)
     # gather preserves order
     all_stations_message, main_station_schedule = await asyncio.gather(
         prepare_stations_list(main_station_object),
